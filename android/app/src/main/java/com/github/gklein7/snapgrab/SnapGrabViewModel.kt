@@ -6,10 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
-import androidx.work.workDataOf
 import com.chaquo.python.Python
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -21,13 +19,12 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 
-data class QualityOption(val value: String, val label: String)
-
 data class MediaPreview(
     val title: String,
     val uploader: String,
     val thumbnail: String?,
     val qualityOptions: List<QualityOption>,
+    val maxHeight: Int?,
 )
 
 data class SnapGrabUiState(
@@ -38,10 +35,21 @@ data class SnapGrabUiState(
     val isLookingUp: Boolean = false,
     val isStartingDownload: Boolean = false,
     val errorMessage: String? = null,
-)
+) {
+    val qualityOptions: List<QualityOption>
+        get() = preview?.qualityOptions ?: QualityOptions.defaults
+
+    /** A preferência do usuário ([quality]) ajustada ao que este vídeo oferece. */
+    val selectedQuality: String
+        get() = QualityOptions.reconcile(quality, qualityOptions, preview?.maxHeight)
+}
 
 class SnapGrabViewModel(application: Application) : AndroidViewModel(application) {
-    var uiState by mutableStateOf(SnapGrabUiState())
+    private val preferences = DownloadPreferences(application)
+
+    var uiState by mutableStateOf(
+        SnapGrabUiState(mediaType = preferences.mediaType, quality = preferences.quality),
+    )
         private set
 
     private val _workInfo = MutableStateFlow<WorkInfo?>(null)
@@ -58,17 +66,19 @@ class SnapGrabViewModel(application: Application) : AndroidViewModel(application
             uiState = uiState.copy(errorMessage = "Não encontrei um link HTTP ou HTTPS nesse conteúdo.")
             return
         }
-        uiState = uiState.copy(url = url, preview = null, quality = "best", errorMessage = null)
+        uiState = uiState.copy(url = url, preview = null, errorMessage = null)
     }
 
     fun setMediaType(value: String) {
         if (value == "video" || value == "audio") {
+            preferences.mediaType = value
             uiState = uiState.copy(mediaType = value)
         }
     }
 
     fun selectQuality(value: String) {
-        if (uiState.preview?.qualityOptions?.any { it.value == value } == true) {
+        if (uiState.qualityOptions.any { it.value == value }) {
+            preferences.quality = value
             uiState = uiState.copy(quality = value)
         }
     }
@@ -112,18 +122,21 @@ class SnapGrabViewModel(application: Application) : AndroidViewModel(application
                             }
                         }
                     }
-                    if (isEmpty()) add(QualityOption("best", "Máx."))
+                    if (isEmpty()) add(QualityOption(QualityOptions.BEST, "Máx."))
                 }
+                val lookupError = response.optString("error").takeIf(String::isNotBlank)
                 uiState = uiState.copy(
-                    preview = MediaPreview(
+                    preview = if (lookupError != null) null else MediaPreview(
                         title = response.optString("title", url),
                         uploader = response.optString("uploader"),
                         thumbnail = response.optString("thumbnail").takeIf { it.isNotBlank() && it != "null" },
                         qualityOptions = options,
+                        maxHeight = response.optJSONArray("available_resolutions")
+                            ?.optInt(0)
+                            ?.takeIf { it > 0 },
                     ),
-                    quality = "best",
                     isLookingUp = false,
-                    errorMessage = response.optString("error").takeIf(String::isNotBlank),
+                    errorMessage = lookupError,
                 )
             } catch (error: Exception) {
                 uiState = uiState.copy(
@@ -134,39 +147,41 @@ class SnapGrabViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun startDownload() {
-        if (uiState.isStartingDownload || _workInfo.value?.state?.isFinished == false) return
+    /** Retorna `true` quando o download entrou na fila. */
+    fun startDownload(): Boolean {
+        if (uiState.isStartingDownload || _workInfo.value?.state?.isFinished == false) return false
         val url = MediaUrl.extract(uiState.url)
         if (url == null) {
             uiState = uiState.copy(errorMessage = "Digite um link HTTP ou HTTPS válido.")
-            return
+            return false
         }
 
-        val request = OneTimeWorkRequestBuilder<DownloadWorker>()
-            .setInputData(workDataOf(
-                DownloadWorker.KEY_URL to url,
-                DownloadWorker.KEY_MEDIA_TYPE to uiState.mediaType,
-                DownloadWorker.KEY_QUALITY to uiState.quality,
-            ))
-            .build()
         uiState = uiState.copy(url = url, isStartingDownload = true, errorMessage = null)
         _workInfo.value = null
 
-        try {
+        return try {
+            val workId = DownloadWorker.enqueue(
+                getApplication(),
+                url = url,
+                mediaType = uiState.mediaType,
+                quality = uiState.selectedQuality,
+                title = uiState.preview?.title,
+            )
             val manager = WorkManager.getInstance(getApplication())
-            manager.enqueue(request)
             observation?.cancel()
             observation = viewModelScope.launch {
-                manager.getWorkInfoByIdFlow(request.id).collect { info ->
+                manager.getWorkInfoByIdFlow(workId).collect { info ->
                     _workInfo.value = info
                     if (info != null) uiState = uiState.copy(isStartingDownload = false)
                 }
             }
+            true
         } catch (error: Exception) {
             uiState = uiState.copy(
                 isStartingDownload = false,
                 errorMessage = error.message ?: "Não foi possível iniciar o download.",
             )
+            false
         }
     }
 

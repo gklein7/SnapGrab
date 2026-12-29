@@ -3,7 +3,6 @@ package com.github.gklein7.snapgrab
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -46,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -67,15 +67,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        sharedText(intent)?.let(viewModel::setSharedText)
         setContent {
             val workInfo by viewModel.workInfo.collectAsStateWithLifecycle()
-            MaterialTheme(
-                colorScheme = lightColorScheme(
-                    primary = androidx.compose.ui.graphics.Color(0xFF3659D9),
-                    secondary = androidx.compose.ui.graphics.Color(0xFF55627A),
-                ),
-            ) {
+            SnapGrabTheme {
                 SnapGrabScreen(
                     viewModel = viewModel,
                     workInfo = workInfo,
@@ -83,12 +77,6 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        sharedText(intent)?.let(viewModel::setSharedText)
     }
 
     private fun startDownload() {
@@ -102,13 +90,17 @@ class MainActivity : ComponentActivity() {
             viewModel.startDownload()
         }
     }
+}
 
-    private fun sharedText(intent: Intent?): String? =
-        if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
-            intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
-        } else {
-            null
-        }
+@Composable
+internal fun SnapGrabTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = lightColorScheme(
+            primary = Color(0xFF3659D9),
+            secondary = Color(0xFF55627A),
+        ),
+        content = content,
+    )
 }
 
 @Composable
@@ -218,24 +210,23 @@ private fun SnapGrabScreen(
             if (state.mediaType == "video") {
                 Box {
                     OutlinedButton(onClick = { qualityMenuOpen = true }) {
-                        val selected = state.preview?.qualityOptions
-                            ?.firstOrNull { it.value == state.quality }?.label ?: "Máx."
+                        val selected = state.qualityOptions
+                            .firstOrNull { it.value == state.selectedQuality }?.label ?: "Máx."
                         Text("Qualidade: $selected")
                     }
                     DropdownMenu(
                         expanded = qualityMenuOpen,
                         onDismissRequest = { qualityMenuOpen = false },
                     ) {
-                        (state.preview?.qualityOptions ?: listOf(QualityOption("best", "Máx.")))
-                            .forEach { option ->
-                                DropdownMenuItem(
-                                    text = { Text(option.label) },
-                                    onClick = {
-                                        viewModel.selectQuality(option.value)
-                                        qualityMenuOpen = false
-                                    },
-                                )
-                            }
+                        state.qualityOptions.forEach { option ->
+                            DropdownMenuItem(
+                                text = { Text(option.label) },
+                                onClick = {
+                                    viewModel.selectQuality(option.value)
+                                    qualityMenuOpen = false
+                                },
+                            )
+                        }
                     }
                 }
             }

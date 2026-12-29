@@ -8,7 +8,11 @@ O aplicativo Android fica em um projeto separado dentro de `android/` e reutiliz
 - [Baixe o APK mais recente](https://github.com/gklein7/SnapGrab/releases/latest/download/SnapGrab-Android.apk) e abra-o no aparelho.
 - Se solicitado, permita a instalação de aplicativos para o navegador ou gerenciador de arquivos que abriu o APK.
 
-A distribuição é feita pelo APK assinado nas GitHub Releases, fora da Play Store. O app recebe links pelo menu Compartilhar ou por colagem, permite escolher vídeo/MP3 e qualidade, e salva o arquivo em `Downloads/SnapGrab`. A versão Android não inclui cookies de navegador, monitoramento contínuo da área de transferência, histórico nem nova tentativa.
+A distribuição é feita pelo APK assinado nas GitHub Releases, fora da Play Store. O app recebe links pelo menu Compartilhar ou por colagem, permite escolher vídeo/MP3 e qualidade, e salva o arquivo em `Downloads/SnapGrab`.
+
+Pelo menu Compartilhar, o SnapGrab mostra um popup sobre o app de origem, sem abrir a tela principal. Escolha o formato e a qualidade e toque em **Baixar**: o popup se fecha e o download segue em segundo plano. O progresso e o resultado aparecem nas notificações. Tocar no aviso de conclusão abre o arquivo, e tocar no aviso de falha reabre o popup com o mesmo link. A última escolha de formato e qualidade fica lembrada.
+
+A versão Android não inclui cookies de navegador, monitoramento contínuo da área de transferência, histórico nem nova tentativa automática.
 
 ## Build local
 

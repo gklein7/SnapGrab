@@ -38,7 +38,7 @@ O **SnapGrab** roda de forma silenciosa e leve na bandeja do Windows (`System Tr
 ## ✨ Recursos
 
 - ⚡ **Zero Fricção (Clipboard Watcher)**: No Windows, monitora links em segundo plano. Copiou `Ctrl+C`, a opção de download aparece.
-- 📱 **App Android separado**: Compartilhe ou cole um link, confira a prévia, escolha vídeo ou MP3 e salve em `Downloads/SnapGrab`.
+- 📱 **App Android separado**: Compartilhe um link e escolha a qualidade em um popup, sem sair do app em que você está. Ou cole o link, confira a prévia e salve em `Downloads/SnapGrab`.
 - 🎚️ **Controle de Resolução**: Escolha a melhor qualidade ou uma das resoluções encontradas para o link, com um toque no pop-up.
 - 🎬 **Qualidade Máxima ou Otimizada (MP4)**: Baixa e mescla automaticamente o melhor fluxo de vídeo e áudio compatível via FFmpeg.
 - 🎵 **Extrator de Áudio (MP3)**: Extrai trilhas sonoras, podcasts e músicas em MP3 de alta taxa de bits (320 kbps).
@@ -203,7 +203,7 @@ Requires Android 10 (API 29) or newer on an ARM64 (`arm64-v8a`) device. [Downloa
 - **Managed downloads**: A bounded queue supports cancellation, retries, and a local SQLite history.
 - **Tray Resident & Quality Presets**: Lives silently in your Windows System Tray and lets you set your default resolution preset with a single click.
 - **Embedded FFmpeg Support**: Automatically resolves static FFmpeg builds to merge streams seamlessly without manual setup.
-- **Separate Android app**: Share or paste a link, preview the media, choose video or MP3, and save to `Downloads/SnapGrab`.
+- **Separate Android app**: Share a link and pick the quality in a popup without leaving the current app, or paste a link, preview the media, and save to `Downloads/SnapGrab`.
 
 ---
 
